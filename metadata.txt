@@ -1,0 +1,16 @@
+[general]
+name=QTransmit
+qgisMinimumVersion=3.22
+qgisMaximumVersion=4.99
+description=Transmettre un projet QGIS : le projet et tous les fichiers dont il dépend, dans un dossier ou un ZIP (équivalent d'eTransmit)
+version=1.0.0
+author=SAAM ODG
+email=saam.odg@gmail.com
+about=QTransmit rassemble un projet QGIS et tout ce dont il dépend pour l'envoyer à un autre poste : couches (shapefile avec ses fichiers .shx/.dbf/.prj/.cpg/.qml, GeoPackage, CSV, rasters avec .aux.xml/.ovr…), symboles SVG, images et logos des mises en page, images des étiquettes HTML, chemins écrits dans des expressions, polices utilisées et fichiers ajoutés à la main. Les chemins du projet sont réécrits en chemins relatifs, les couches temporaires sont enregistrées dans un GeoPackage, et le paquet est rouvert à part pour vérifier chaque couche. Trois rangements : par type, tout dans un dossier, ou arborescence d'origine. Un rapport de transmission liste les fichiers inclus, les fichiers introuvables et les couches liées à une base de données ou à un service web. Le projet ouvert et les fichiers d'origine ne sont jamais modifiés.
+tracker=
+repository=
+homepage=
+category=Plugins
+icon=icon.svg
+experimental=False
+deprecated=False
