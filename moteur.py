@@ -24,13 +24,15 @@ import re
 import shutil
 import sqlite3
 import struct
-import sys
 import tempfile
 import zipfile
-import xml.etree.ElementTree as ET
+import logging
+# seuls des fichiers de projet QGIS choisis par l'utilisateur sont lus (voir _parser)
+import xml.etree.ElementTree as ET  # nosec B405
 from urllib.parse import quote, unquote
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
+JOURNAL = logging.getLogger("QTransmit")
 
 # ------------------------------------------------------------------ catégories
 CATEGORIES = [
@@ -124,7 +126,7 @@ class Element:
         self.taille = 0
 
     def taille_totale(self):
-        return self.taille + sum(_taille(l) for l in self.lies)
+        return self.taille + sum(_taille(lie) for lie in self.lies)
 
 
 class Reference:
@@ -157,8 +159,8 @@ class Analyse:
         out = {c: [] for c, _ in CATEGORIES}
         for e in self.elements.values():
             out.setdefault(e.categorie, []).append(e)
-        for l in out.values():
-            l.sort(key=lambda e: os.path.basename(e.chemin).lower())
+        for liste in out.values():
+            liste.sort(key=lambda e: os.path.basename(e.chemin).lower())
         return out
 
     def taille_incluse(self):
@@ -191,7 +193,8 @@ def _parser(texte):
     # le DOCTYPE et la déclaration sont remis à l'écriture
     texte = re.sub(r"^\s*<\?xml[^>]*\?>", "", texte)
     texte = re.sub(r"^\s*<!DOCTYPE[^>]*>", "", texte)
-    return ET.fromstring(texte)
+    # expat (Python >= 3.7.1) refuse les entités externes ; le DOCTYPE est retiré ci-dessus
+    return ET.fromstring(texte)  # nosec B314
 
 
 # ------------------------------------------------------------------ repérage des chemins
@@ -347,19 +350,19 @@ def _noms_police(chemin):
                     f.seek(off)
                     _, cnt, base = struct.unpack(">HHH", f.read(6))
                     recs = [struct.unpack(">HHHHHH", f.read(12)) for _ in range(cnt)]
-                    for pid, eid, lid, nid, l, o in recs:
+                    for pid, eid, lid, nid, longueur, o in recs:
                         if nid not in (1, 16):
                             continue
                         f.seek(off + base + o)
-                        brut = f.read(l)
+                        brut = f.read(longueur)
                         try:
                             noms.add((brut.decode("utf-16-be") if pid in (0, 3) else brut.decode("latin-1")).strip())
                         except UnicodeDecodeError:
-                            pass
+                            JOURNAL.debug("Nom de police illisible dans %s", chemin)
                     f.seek(pos)
                     break
-    except (OSError, struct.error, ValueError):
-        pass
+    except (OSError, struct.error, ValueError) as err:
+        JOURNAL.debug("Police illisible %s : %s", chemin, err)
     return noms
 
 
@@ -549,7 +552,8 @@ def analyser(chemin_projet, inclure_polices=True, rappel=None):
     vus, m2 = set(), []
     for chemin, ctx in a.manquants:
         if (chemin, ctx) not in vus:
-            vus.add((chemin, ctx)); m2.append((chemin, ctx))
+            vus.add((chemin, ctx))
+            m2.append((chemin, ctx))
     a.manquants = m2
 
     if inclure_polices:
@@ -730,7 +734,8 @@ def _copier_fichier(src, dst, progres):
             dest = sqlite3.connect(dst)
             with dest:
                 source.backup(dest)
-            source.close(); dest.close()
+            source.close()
+            dest.close()
             progres(_taille(src))
             _copier_dates(src, dst)
             return
@@ -752,8 +757,8 @@ def _copier_dates(src, dst):
     try:
         st = os.stat(src)
         os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
-    except OSError:
-        pass
+    except OSError as err:
+        JOURNAL.debug("Dates non copiées pour %s : %s", dst, err)
 
 
 def _copier(src, dst, progres):
@@ -782,7 +787,8 @@ def enregistrer_temporaires(a, dossier_paquet, projet_qgis=None):
         base = re.sub(r"[^\w\-]+", "_", nom).strip("_") or "couche"
         n, i = base, 2
         while n.lower() in noms:
-            n = "%s_%d" % (base, i); i += 1
+            n = "%s_%d" % (base, i)
+            i += 1
         noms.add(n.lower())
         opt = QgsVectorFileWriter.SaveVectorOptions()
         opt.driverName = "GPKG"
@@ -839,8 +845,8 @@ def creer_paquet(a, dossier_sortie, nom_paquet=None, structure="organisee", en_z
             rappel("Copie de %s" % os.path.basename(e.chemin), None)
             try:
                 _copier(e.chemin, os.path.join(dossier, e.cible), progres)
-                for l in e.lies:
-                    _copier(l, os.path.join(dossier, _cible_liee(e, l)), progres)
+                for lie in e.lies:
+                    _copier(lie, os.path.join(dossier, _cible_liee(e, lie)), progres)
             except OSError as err:
                 erreurs.append((e.chemin, str(err)))
 
@@ -872,7 +878,8 @@ def creer_paquet(a, dossier_sortie, nom_paquet=None, structure="organisee", en_z
             cible_zip = os.path.join(dossier_sortie, nom_paquet + ".zip")
             i = 2
             while os.path.exists(cible_zip):
-                cible_zip = os.path.join(dossier_sortie, "%s_%d.zip" % (nom_paquet, i)); i += 1
+                cible_zip = os.path.join(dossier_sortie, "%s_%d.zip" % (nom_paquet, i))
+                i += 1
         bilan = {"dossier": dossier, "projet": fichier_projet, "erreurs": erreurs,
                  "temporaires": temporaires, "verification": verif, "structure": structure,
                  "zip": cible_zip}
@@ -952,7 +959,7 @@ def ecrire_rapport(a, bilan):
         from qgis.core import Qgis
         w("Version de QGIS : %s" % Qgis.QGIS_VERSION)
     except ImportError:
-        pass
+        w("Version de QGIS : (hors QGIS)")
     w("")
     w("Pour l'ouvrir : décompresser le paquet si besoin, puis ouvrir %s.%s." % (a.nom, a.format))
     w("Les chemins sont relatifs : le dossier peut être déplacé ou copié sur un autre poste.")
@@ -973,7 +980,7 @@ def ecrire_rapport(a, bilan):
             w("  %s   [%s]" % (e.cible, taille_lisible(e.taille_totale())))
             w("      origine : %s" % e.chemin)
             if e.lies:
-                w("      liés    : %s" % ", ".join(os.path.basename(l) for l in e.lies))
+                w("      liés    : %s" % ", ".join(os.path.basename(lie) for lie in e.lies))
             if e.contextes:
                 w("      utilisé : %s" % "; ".join(sorted(e.contextes))[:300])
 

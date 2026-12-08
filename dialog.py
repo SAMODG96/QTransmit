@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
 """QTransmit — fenêtre : inventaire du projet, options du paquet, création."""
 import os
-import subprocess
-import sys
 
-from qgis.core import QgsProject, QgsSettings, QgsApplication
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QColor, QBrush
+from qgis.core import QgsProject, QgsSettings, QgsMessageLog, Qgis
+from qgis.PyQt.QtCore import Qt, QUrl
+from qgis.PyQt.QtGui import QColor, QBrush, QDesktopServices
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGroupBox, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
     QRadioButton, QButtonGroup, QComboBox, QCheckBox, QLineEdit, QFileDialog, QProgressBar,
@@ -28,16 +26,10 @@ def _exec(boite):
 
 
 def ouvrir_dans_finder(chemin):
-    try:
-        if sys.platform == "darwin":
-            subprocess.Popen(["open", "-R", chemin] if os.path.isfile(chemin) else ["open", chemin])
-        elif os.name == "nt":
-            subprocess.Popen(["explorer", "/select,", os.path.normpath(chemin)] if os.path.isfile(chemin)
-                             else ["explorer", os.path.normpath(chemin)])
-        else:
-            subprocess.Popen(["xdg-open", chemin if os.path.isdir(chemin) else os.path.dirname(chemin)])
-    except OSError:
-        pass
+    """Ouvre le dossier (ou le dossier qui contient le fichier) dans l'explorateur du système."""
+    dossier = chemin if os.path.isdir(chemin) else os.path.dirname(chemin)
+    if not QDesktopServices.openUrl(QUrl.fromLocalFile(dossier)):
+        QgsMessageLog.logMessage("Ouverture impossible : %s" % dossier, TITRE, Qgis.Warning)
 
 
 class QTransmitDialog(QDialog):
@@ -124,10 +116,13 @@ class QTransmitDialog(QDialog):
         self.rb_dossier = QRadioButton("Dossier")
         self.rb_zip = QRadioButton("Archive ZIP")
         self.grp_type = QButtonGroup(self)
-        self.grp_type.addButton(self.rb_dossier); self.grp_type.addButton(self.rb_zip)
+        self.grp_type.addButton(self.rb_dossier)
+        self.grp_type.addButton(self.rb_zip)
         (self.rb_zip if s.value(CLE + "zip", True, type=bool) else self.rb_dossier).setChecked(True)
         ht.setSpacing(28)
-        ht.addWidget(self.rb_dossier); ht.addWidget(self.rb_zip); ht.addStretch(1)
+        ht.addWidget(self.rb_dossier)
+        ht.addWidget(self.rb_zip)
+        ht.addStretch(1)
         grid.addLayout(ht, 0, 1)
 
         grid.addWidget(QLabel("Rangement"), 1, 0)
@@ -142,8 +137,11 @@ class QTransmitDialog(QDialog):
         hs = QHBoxLayout()
         self.ed_sortie = QLineEdit(s.value(CLE + "sortie", ""))
         self.ed_sortie.setPlaceholderText("dossier du projet")
-        b = QPushButton("…"); b.setObjectName("parcourir"); b.clicked.connect(self._choisir_sortie)
-        hs.addWidget(self.ed_sortie, 1); hs.addWidget(b)
+        b = QPushButton("…")
+        b.setObjectName("parcourir")
+        b.clicked.connect(self._choisir_sortie)
+        hs.addWidget(self.ed_sortie, 1)
+        hs.addWidget(b)
         grid.addLayout(hs, 2, 1)
 
         grid.addWidget(QLabel("Nom du paquet"), 3, 0)
@@ -164,8 +162,10 @@ class QTransmitDialog(QDialog):
         self.cb_verifier.setToolTip("Rouvrir le projet du paquet à part et contrôler chaque couche")
         self.cb_ouvrir = QCheckBox("Ouvrir le dossier à la fin")
         self.cb_ouvrir.setChecked(s.value(CLE + "ouvrir", True, type=bool))
-        opts.addWidget(self.cb_polices, 0, 0); opts.addWidget(self.cb_memoire, 0, 1)
-        opts.addWidget(self.cb_verifier, 1, 0); opts.addWidget(self.cb_ouvrir, 1, 1)
+        opts.addWidget(self.cb_polices, 0, 0)
+        opts.addWidget(self.cb_memoire, 0, 1)
+        opts.addWidget(self.cb_verifier, 1, 0)
+        opts.addWidget(self.cb_ouvrir, 1, 1)
         grid.addLayout(opts, 4, 0, 1, 2)
         grid.setColumnStretch(1, 1)
         lay.addWidget(g)
@@ -298,7 +298,9 @@ class QTransmitDialog(QDialog):
             racine.setFlags(racine.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsAutoTristate)
             racine.setCheckState(0, DECOCHE)   # état recalculé d'après les fichiers (tri-état)
             racine.setData(0, ROLE, ("categorie", cat))
-            f = racine.font(0); f.setBold(True); racine.setFont(0, f)
+            f = racine.font(0)
+            f.setBold(True)
+            racine.setFont(0, f)
             for e in liste:
                 nom = os.path.basename(e.chemin.rstrip("/\\"))
                 if e.lies:
@@ -310,7 +312,7 @@ class QTransmitDialog(QDialog):
                 it.setData(0, ROLE, ("element", M._cle(e.chemin)))
                 tip = e.chemin
                 if e.lies:
-                    tip += "\n\nFichiers liés copiés avec lui :\n" + "\n".join(os.path.basename(l) for l in e.lies)
+                    tip += "\n\nFichiers liés copiés avec lui :\n" + "\n".join(os.path.basename(lie) for lie in e.lies)
                 for c in range(4):
                     it.setToolTip(c, tip)
                 it.setForeground(3, gris)
@@ -319,7 +321,9 @@ class QTransmitDialog(QDialog):
         if a.manquants:
             r = QTreeWidgetItem(self.arbre, ["Introuvables (%d)" % len(a.manquants)])
             r.setForeground(0, rouge)
-            f = r.font(0); f.setBold(True); r.setFont(0, f)
+            f = r.font(0)
+            f.setBold(True)
+            r.setFont(0, f)
             for chemin, ctx in a.manquants:
                 it = QTreeWidgetItem(r, [os.path.basename(chemin), "—", ctx, os.path.dirname(chemin)])
                 it.setForeground(0, rouge)
@@ -327,14 +331,18 @@ class QTransmitDialog(QDialog):
             r.setExpanded(True)
         if a.distants:
             r = QTreeWidgetItem(self.arbre, ["Non transmissibles : base de données ou service (%d)" % len(a.distants)])
-            f = r.font(0); f.setBold(True); r.setFont(0, f)
+            f = r.font(0)
+            f.setBold(True)
+            r.setFont(0, f)
             for nom, fourn, src in a.distants:
                 it = QTreeWidgetItem(r, [nom, "—", fourn, src])
                 it.setForeground(3, gris)
                 it.setToolTip(3, src)
         if a.temporaires:
             r = QTreeWidgetItem(self.arbre, ["Couches temporaires (%d)" % len(a.temporaires)])
-            f = r.font(0); f.setBold(True); r.setFont(0, f)
+            f = r.font(0)
+            f.setBold(True)
+            r.setFont(0, f)
             for _, nom in a.temporaires:
                 QTreeWidgetItem(r, [nom, "—", "enregistrée dans donnees/couches_temporaires.gpkg"
                                     if self.cb_memoire.isChecked() else "non transmise", ""])
@@ -502,8 +510,8 @@ class QTransmitDialog(QDialog):
             # l'analyse a été modifiée (XML réécrit) : on la refait pour un prochain paquet
             try:
                 self.analyser()
-            except Exception:
-                pass
+            except Exception as err:  # l'inventaire suivant n'empêche pas d'afficher le bilan
+                QgsMessageLog.logMessage("Nouvel inventaire impossible : %s" % err, TITRE, Qgis.Warning)
         self._fin(bilan)
 
     def _fin(self, b):

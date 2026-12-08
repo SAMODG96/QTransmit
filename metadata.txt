@@ -2,18 +2,36 @@
 name=QTransmit
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
-description=Transmettre un projet QGIS : le projet et tous les fichiers dont il dépend, dans un dossier ou un ZIP (équivalent d'eTransmit)
-version=1.2.0
-author=SAAM ODG
-email=saam.odg@gmail.com
-about=QTransmit rassemble un projet QGIS et tout ce dont il dépend pour l'envoyer à un autre poste : couches (shapefile avec ses fichiers .shx/.dbf/.prj/.cpg/.qml, GeoPackage, CSV, rasters avec .aux.xml/.ovr…), symboles SVG, images et logos des mises en page, images des étiquettes HTML, chemins écrits dans des expressions, polices utilisées et fichiers ajoutés à la main. Les chemins du projet sont réécrits en chemins relatifs, les couches temporaires sont enregistrées dans un GeoPackage, et le paquet est rouvert à part pour vérifier chaque couche. Trois rangements : par type, tout dans un dossier, ou arborescence d'origine. Un rapport de transmission liste les fichiers inclus, les fichiers introuvables et les couches liées à une base de données ou à un service web. Le projet ouvert et les fichiers d'origine ne sont jamais modifiés.
-tracker=
-repository=
-homepage=
-category=Plugins
+description=Packages a QGIS project with every file it depends on (layers, SVG symbols, layout images, fonts) into a folder or a ZIP, with relative paths, like AutoCAD's eTransmit.
+about=QTransmit gathers a saved QGIS project and everything it needs to open on another computer:
+    - layers, with their companion files (shapefile .shx/.dbf/.prj/.cpg/.qml, GeoPackage, CSV, rasters with .aux.xml/.ovr…);
+    - SVG symbols, layout pictures and logos, pictures in HTML labels, file paths written in expressions;
+    - the fonts used by labels and layouts, and any extra file you add (layout templates, notes…).
+    Paths in the packaged project are rewritten as relative paths, temporary (memory) layers are saved to a GeoPackage, and the package is reopened separately to check every layer.
+    Three layouts: sorted by type, everything in one folder, or the original folder tree.
+    A transmission report lists the included files, missing files and layers linked to a database or a web service (passwords are masked).
+    The open project and the original files are never modified. No external dependency.
+    Compatible with QGIS 3.22 to QGIS 4.
+    Interface in French.
+    Français : rassemble un projet QGIS et tous les fichiers dont il dépend (couches, symboles SVG, images, polices) dans un dossier ou un ZIP, avec des chemins relatifs, comme eTransmit d'AutoCAD.
+    Author: World Geomatic Solution (Ouedraogo Salam)
+    Email: worldgeomaticsolutions@gmail.com
+    Phone: +225 0574250158
+version=1.2.1
+author=World Geomatic Solution (Ouedraogo Salam)
+email=worldgeomaticsolutions@gmail.com
+tags=project,package,etransmit,archive,zip,share,export,consolidate,relative paths,fonts,svg,geopackage
+homepage=https://github.com/SAMODG96/QTransmit
+tracker=https://github.com/SAMODG96/QTransmit/issues
+repository=https://github.com/SAMODG96/QTransmit
 icon=icon.svg
 experimental=False
-changelog=1.2.0 : envoi par mail et WhatsApp retiré (l'utilisateur envoie le paquet lui-même).
- 1.1.0 : envoi du paquet par mail et/ou WhatsApp.
- 1.0.0 : première version.
 deprecated=False
+changelog=
+    1.2.1
+    - First release on the QGIS plugin repository.
+    - Plugin repository security scan: no silent try/except, no subprocess (folders opened through Qt).
+    1.2.0
+    - Mail and WhatsApp sending removed: the package is sent by the user.
+    1.0.0
+    - Package of a project and its dependencies in a folder or a ZIP, relative paths, memory layers, fonts, check and report.

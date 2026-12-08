@@ -26,14 +26,14 @@ class QTransmitPlugin:
         # aussi dans le menu Projet, à côté d'« Enregistrer sous »
         try:
             self.iface.projectMenu().addAction(self.action)
-        except Exception:
-            pass
+        except (AttributeError, RuntimeError) as err:
+            QgsMessageLog.logMessage("Menu Projet indisponible : %s" % err, NOM, Qgis.Info)
 
     def unload(self):
         try:
             self.iface.projectMenu().removeAction(self.action)
-        except Exception:
-            pass
+        except (AttributeError, RuntimeError) as err:
+            QgsMessageLog.logMessage("Menu Projet indisponible : %s" % err, NOM, Qgis.Info)
         self.iface.removePluginMenu("&QTransmit", self.action)
         self.iface.removeToolBarIcon(self.action)
         self.action = None

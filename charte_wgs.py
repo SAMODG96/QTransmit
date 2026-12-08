@@ -12,7 +12,7 @@ l'interface Qt de QTransmit.
 import os
 
 from qgis.PyQt.QtCore import Qt, QRectF
-from qgis.PyQt.QtGui import QFontDatabase, QFont, QPixmap, QPainter, QColor
+from qgis.PyQt.QtGui import QFontDatabase, QPixmap, QPainter, QColor
 from qgis.PyQt.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QLabel, QWidget, QSizePolicy
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -43,7 +43,8 @@ THEME = dict(THEMES["clair"])
 
 def appliquer_theme(sombre):
     """Choisit le thème clair ou sombre (les feuilles de style et les dessins le relisent)."""
-    THEME.clear(); THEME.update(THEMES["sombre" if sombre else "clair"])
+    THEME.clear()
+    THEME.update(THEMES["sombre" if sombre else "clair"])
 
 
 INTER, MONO = "Inter", "JetBrains Mono"
@@ -256,7 +257,8 @@ class EnTete(QFrame):
         txt.addWidget(self.sous_titre)
         txt.addStretch(1)
         lay.addLayout(txt, 1)
-        droite = QVBoxLayout(); droite.setSpacing(2)
+        droite = QVBoxLayout()
+        droite.setSpacing(2)
         self.cb_sombre = QCheckBox("Mode sombre")
         droite.addWidget(self.cb_sombre, 0, Qt.AlignmentFlag.AlignRight)
         self.marque = QLabel("WORLD GEOMATIC SOLUTION")
@@ -341,13 +343,17 @@ class Chargeur(QWidget):
             x, y = cx + r * math.cos(a), cy + r * math.sin(a)
             rayon = 3.6 * (1 - t) ** 1.2 + 0.6
             alpha = int(255 * (1 - t) ** 1.6) + 18
-            marine = QColor(THEME["accent"]); marine.setAlpha(min(255, alpha))
+            marine = QColor(THEME["accent"])
+            marine.setAlpha(min(255, alpha))
             couleur = QColor(ORANGE) if i == 0 else marine
             if i < 7:  # halo des points les plus vifs
                 halo = QRadialGradient(x, y, rayon * 3.2)
-                c0 = QColor(couleur); c0.setAlpha(int((110 if i == 0 else 70) * (1 - t)))
-                c1 = QColor(couleur); c1.setAlpha(0)
-                halo.setColorAt(0, c0); halo.setColorAt(1, c1)
+                c0 = QColor(couleur)
+                c0.setAlpha(int((110 if i == 0 else 70) * (1 - t)))
+                c1 = QColor(couleur)
+                c1.setAlpha(0)
+                halo.setColorAt(0, c0)
+                halo.setColorAt(1, c1)
                 p.setBrush(QBrush(halo))
                 p.drawEllipse(QRectF(x - rayon * 3.2, y - rayon * 3.2, rayon * 6.4, rayon * 6.4))
             p.setBrush(couleur)
