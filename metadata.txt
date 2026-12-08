@@ -17,17 +17,20 @@ about=QTransmit gathers a saved QGIS project and everything it needs to open on 
     Author: World Geomatic Solution (Ouedraogo Salam)
     Email: worldgeomaticsolutions@gmail.com
     Phone: +225 0574250158
-version=1.2.1
+version=1.2.2
 author=World Geomatic Solution (Ouedraogo Salam)
 email=worldgeomaticsolutions@gmail.com
 tags=project,package,etransmit,archive,zip,share,export,consolidate,relative paths,fonts,svg,geopackage
 homepage=https://github.com/SAMODG96/QTransmit
 tracker=https://github.com/SAMODG96/QTransmit/issues
 repository=https://github.com/SAMODG96/QTransmit
-icon=icon.svg
+icon=icon.png
 experimental=False
 deprecated=False
 changelog=
+    1.2.2
+    - PNG icon for the plugin repository.
+    - Interface fonts no longer bundled: Inter and JetBrains Mono are used if installed, otherwise the system font (macOS, Windows, Linux).
     1.2.1
     - First release on the QGIS plugin repository.
     - Plugin repository security scan: no silent try/except, no subprocess (folders opened through Qt).

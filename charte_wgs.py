@@ -5,7 +5,8 @@ l'interface Qt de QTransmit.
 
   Couleurs : Noir #000000 · Marine #132D4E · Blanc · Encre #16181D · Ardoise #6B7280 ·
              Platine #F4F5F7 · Ligne #E3E5E8 · Orange Jalon #F26B1D (UNE seule action par écran)
-  Polices  : Inter (ce qui se lit), JetBrains Mono (ce qui se mesure : chemins, EPSG, chiffres)
+  Polices  : Inter (ce qui se lit), JetBrains Mono (ce qui se mesure : chemins, EPSG, chiffres),
+             si installées ; sinon police d'interface du système
   Principes: plat et net (aplats, filets 1 px, ni ombre ni dégradé) ; cartes 28 px, boutons et
              champs 14 px, pastilles arrondies ; motif des courbes de niveau en filet fin.
 """
@@ -51,23 +52,30 @@ INTER, MONO = "Inter", "JetBrains Mono"
 _polices_chargees = False
 
 
+def _premiere_famille(candidates):
+    try:
+        dispo = set(QFontDatabase.families())          # Qt 6
+    except TypeError:
+        dispo = set(QFontDatabase().families())        # Qt 5
+    for fam in candidates:
+        if fam in dispo:
+            return fam
+    return candidates[-1]
+
+
 def charger_polices():
-    """Enregistre Inter et JetBrains Mono (fournies avec l'extension) ; repli système sinon."""
+    """Inter et JetBrains Mono si elles sont installées (ou posées dans charte/polices),
+    sinon la police d'interface du système (macOS, Windows, Linux)."""
     global _polices_chargees, INTER, MONO
     if _polices_chargees:
         return
     dossier = os.path.join(DOSSIER, "polices")
-    familles = set()
     if os.path.isdir(dossier):
         for f in sorted(os.listdir(dossier)):
             if f.lower().endswith((".ttf", ".otf")):
-                i = QFontDatabase.addApplicationFont(os.path.join(dossier, f))
-                if i >= 0:
-                    familles.update(QFontDatabase.applicationFontFamilies(i))
-    if "Inter" not in familles:
-        INTER = "Helvetica Neue"
-    if "JetBrains Mono" not in familles:
-        MONO = "Menlo"
+                QFontDatabase.addApplicationFont(os.path.join(dossier, f))
+    INTER = _premiere_famille(["Inter", "Helvetica Neue", "Segoe UI", "Noto Sans", "DejaVu Sans", "Arial"])
+    MONO = _premiere_famille(["JetBrains Mono", "Menlo", "Consolas", "DejaVu Sans Mono", "Courier New"])
     _polices_chargees = True
 
 

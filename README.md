@@ -32,5 +32,6 @@ Email : worldgeomaticsolutions@gmail.com
 Téléphone : +225 0574250158
 
 ## Licence
-GNU General Public License v3.0 (voir [LICENSE](LICENSE)).  
-Les polices Inter et JetBrains Mono de l'interface sont sous SIL Open Font License 1.1 (voir [charte/polices/OFL.txt](charte/polices/OFL.txt)).
+GNU General Public License v3.0 (voir [LICENSE](LICENSE)).
+
+L'interface utilise les polices Inter et JetBrains Mono si elles sont installées, sinon la police du système.

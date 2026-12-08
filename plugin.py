@@ -16,7 +16,7 @@ class QTransmitPlugin:
         self.dlg = None
 
     def initGui(self):
-        self.action = QAction(QIcon(os.path.join(os.path.dirname(__file__), "icon.svg")),
+        self.action = QAction(QIcon(os.path.join(os.path.dirname(__file__), "icon.png")),
                               NOM, self.iface.mainWindow())
         self.action.setToolTip("Rassembler le projet et tous les fichiers dont il dépend "
                                "(données, symboles, images, polices) dans un dossier ou un ZIP")

@@ -31,7 +31,7 @@ import logging
 import xml.etree.ElementTree as ET  # nosec B405
 from urllib.parse import quote, unquote
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 JOURNAL = logging.getLogger("QTransmit")
 
 # ------------------------------------------------------------------ catégories
