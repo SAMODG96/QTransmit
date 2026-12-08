@@ -3,12 +3,10 @@
 import os
 import subprocess
 import sys
-import threading
-import time
 
-from qgis.core import QgsProject, QgsSettings, QgsApplication, QgsAuthMethodConfig
-from qgis.PyQt.QtCore import Qt, QUrl, QMimeData
-from qgis.PyQt.QtGui import QColor, QBrush, QDesktopServices
+from qgis.core import QgsProject, QgsSettings, QgsApplication
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QColor, QBrush
 from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGroupBox, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
     QRadioButton, QButtonGroup, QComboBox, QCheckBox, QLineEdit, QFileDialog, QProgressBar,
@@ -17,7 +15,6 @@ from qgis.PyQt.QtWidgets import (
 
 from . import charte_wgs as CW
 from . import moteur as M
-from . import envoi as E
 
 TITRE = "QTransmit"
 CLE = "QTransmit/"
@@ -28,14 +25,6 @@ DECOCHE = Qt.CheckState.Unchecked
 
 def _exec(boite):
     return (boite.exec_ if hasattr(boite, "exec_") else boite.exec)()
-
-
-def _cle_mail(mail):
-    return "".join(c if c.isalnum() else "_" for c in (mail or "").lower())
-
-
-def _bool(r):
-    return bool(r[0] if isinstance(r, tuple) else r)
 
 
 def ouvrir_dans_finder(chemin):
@@ -60,7 +49,7 @@ class QTransmitDialog(QDialog):
         self._annuler = False
         self._en_cours = False
         self.setWindowTitle("QTransmit : transmettre un projet QGIS")
-        self.resize(1000, 900)
+        self.resize(980, 760)
         CW.charger_polices()
         CW.appliquer_theme(QgsSettings().value(CLE + "sombre", False, type=bool))
         self.setObjectName("QTransmit")
@@ -106,7 +95,6 @@ class QTransmitDialog(QDialog):
         hd.setStretchLastSection(True)
         self.arbre.setColumnWidth(0, 300)
         self.arbre.setColumnWidth(2, 220)
-        self.arbre.setMinimumHeight(170)
         self.arbre.itemChanged.connect(self._coche_changee)
         v.addWidget(self.arbre, 1)
 
@@ -177,97 +165,10 @@ class QTransmitDialog(QDialog):
         self.cb_ouvrir = QCheckBox("Ouvrir le dossier à la fin")
         self.cb_ouvrir.setChecked(s.value(CLE + "ouvrir", True, type=bool))
         opts.addWidget(self.cb_polices, 0, 0); opts.addWidget(self.cb_memoire, 0, 1)
-        opts.addWidget(self.cb_verifier, 0, 2); opts.addWidget(self.cb_ouvrir, 0, 3)
+        opts.addWidget(self.cb_verifier, 1, 0); opts.addWidget(self.cb_ouvrir, 1, 1)
         grid.addLayout(opts, 4, 0, 1, 2)
         grid.setColumnStretch(1, 1)
         lay.addWidget(g)
-
-        # 03 — envoi
-        g = QGroupBox("03 — ENVOI")
-        grid = QGridLayout(g)
-        grid.setHorizontalSpacing(14)
-        grid.setVerticalSpacing(8)
-        self.cb_envoi = QCheckBox("Envoyer le paquet par mail et/ou par WhatsApp")
-        self.cb_envoi.setChecked(s.value(CLE + "envoi", False, type=bool))
-        grid.addWidget(self.cb_envoi, 0, 0, 1, 4)
-        self._champs_envoi = []
-
-        def ligne(r, texte, widget, col=1, span=3):
-            lbl = QLabel(texte)
-            grid.addWidget(lbl, r, 0)
-            grid.addWidget(widget, r, col, 1, span)
-            self._champs_envoi += [lbl, widget]
-            return lbl
-
-        self.ed_exp = QLineEdit(s.value(CLE + "expediteur", ""))
-        self.ed_exp.setPlaceholderText("vous@exemple.com ; +225 07 00 00 00 00")
-        self.ed_exp.setToolTip("Votre adresse mail (pour envoyer le mail) et/ou votre numéro WhatsApp "
-                               "(ajouté à la signature), séparés par « ; ».")
-        ligne(1, "Mail ou numéro d'envoi", self.ed_exp)
-
-        self.lbl_mdp = QLabel("Mot de passe du mail")
-        self.ed_mdp = QLineEdit()
-        self.ed_mdp.setEchoMode(QLineEdit.EchoMode.Password)
-        self.ed_mdp.setToolTip("Mot de passe de votre messagerie. Gmail, Yahoo et iCloud exigent un "
-                               "« mot de passe d'application » (créé dans les réglages de sécurité du "
-                               "compte) : le mot de passe habituel est refusé.")
-        self.lbl_srv = QLabel("Serveur")
-        self.ed_srv = QLineEdit()
-        self.ed_srv.setPlaceholderText("smtp.exemple.com:587")
-        self.ed_srv.setToolTip("Serveur d'envoi (SMTP) et port, déduit de votre adresse. "
-                               "Port 465 : connexion SSL ; 587 : STARTTLS.")
-        self.cb_memo_mdp = QCheckBox("Mémoriser")
-        self.cb_memo_mdp.setChecked(s.value(CLE + "memoriser_mdp", True, type=bool))
-        self.cb_memo_mdp.setToolTip("Garder le mot de passe chiffré dans le gestionnaire "
-                                    "d'authentification de QGIS (mot de passe principal)")
-        grid.addWidget(self.lbl_mdp, 2, 0)
-        hm = QHBoxLayout()
-        hm.setSpacing(10)
-        hm.addWidget(self.ed_mdp, 3); hm.addWidget(self.lbl_srv); hm.addWidget(self.ed_srv, 3)
-        hm.addWidget(self.cb_memo_mdp)
-        grid.addLayout(hm, 2, 1, 1, 3)
-        self._champs_mail = [self.lbl_mdp, self.ed_mdp, self.lbl_srv, self.ed_srv, self.cb_memo_mdp]
-
-        self.ed_dest = QLineEdit(s.value(CLE + "destinataires", ""))
-        self.ed_dest.setPlaceholderText("destinataire@exemple.com ; +225 05 00 00 00 00")
-        self.ed_dest.setToolTip("Un ou plusieurs mails et/ou numéros WhatsApp, séparés par « ; ». "
-                                "Les mails reçoivent le paquet en pièce jointe ; WhatsApp s'ouvre "
-                                "sur chaque numéro avec le message déjà écrit.")
-        lbl = QLabel("Mail ou numéro de réception")
-        grid.addWidget(lbl, 3, 0)
-        hd = QHBoxLayout()
-        hd.setSpacing(10)
-        hd.addWidget(self.ed_dest, 1)
-        self.lbl_ind = QLabel("Indicatif")
-        self.ed_ind = QLineEdit(s.value(CLE + "indicatif", "225"))
-        self.ed_ind.setFixedWidth(64)
-        self.ed_ind.setToolTip("Indicatif ajouté aux numéros saisis sans « + » ni « 00 » "
-                               "(225 : Côte d'Ivoire)")
-        hd.addWidget(self.lbl_ind); hd.addWidget(self.ed_ind)
-        grid.addLayout(hd, 3, 1, 1, 3)
-        self._champs_envoi += [lbl, self.ed_dest, self.lbl_ind, self.ed_ind]
-
-        self.ed_objet = QLineEdit()
-        self.ed_objet.setPlaceholderText("Projet QGIS : nom du projet")
-        ligne(4, "Objet", self.ed_objet)
-        self.ed_note = QLineEdit(s.value(CLE + "note", ""))
-        self.ed_note.setPlaceholderText("Mot personnel placé en tête du message (facultatif)")
-        self.ed_note.setToolTip("Le message contient déjà le contenu du paquet et la façon de l'ouvrir.")
-        ligne(5, "Message", self.ed_note)
-        self.lbl_envoi = QLabel("")
-        self.lbl_envoi.setObjectName("legende")
-        self.lbl_envoi.setWordWrap(True)
-        grid.addWidget(self.lbl_envoi, 6, 1, 1, 3)
-        self._champs_envoi.append(self.lbl_envoi)
-        grid.setColumnStretch(1, 1)
-        lay.addWidget(g)
-
-        self.ed_exp.textChanged.connect(self._exp_change)
-        self.ed_dest.textChanged.connect(self._maj_envoi)
-        self.ed_ind.textChanged.connect(self._maj_envoi)
-        self.ed_srv.textEdited.connect(lambda _: self.ed_srv.setProperty("auto", False))
-        self.ed_objet.textEdited.connect(lambda _: self.ed_objet.setProperty("auto", False))
-        self.cb_envoi.toggled.connect(self._maj_envoi)
 
         # pied : progression + action
         self.barre = QProgressBar()
@@ -289,7 +190,6 @@ class QTransmitDialog(QDialog):
         h.addWidget(self.btn_creer)
         lay.addSpacing(4)
         lay.addLayout(h)
-        self._exp_change(self.ed_exp.text(), initial=True)
 
     def _changer_theme(self, sombre):
         s = QgsSettings()
@@ -300,224 +200,6 @@ class QTransmitDialog(QDialog):
         self.entete.rafraichir()
         if self.analyse:
             self._remplir()
-
-    # ------------------------------------------------------------------ envoi : saisie
-    def _contacts(self):
-        ind = self.ed_ind.text()
-        return E.lire_contacts(self.ed_exp.text(), ind), E.lire_contacts(self.ed_dest.text(), ind)
-
-    def _exp_change(self, texte, initial=False):
-        (mails_exp, _, _), _ = self._contacts()
-        mail = mails_exp[0] if mails_exp else ""
-        s = QgsSettings()
-        if mail and (initial or self.ed_srv.property("auto") is not False or not self.ed_srv.text().strip()):
-            memo = s.value(CLE + "serveur/" + _cle_mail(mail), "")
-            self.ed_srv.setText(memo or E.serveur_pour(mail))
-            self.ed_srv.setProperty("auto", True)
-        memorise = bool(mail and s.value(CLE + "auth/" + _cle_mail(mail), ""))
-        self.ed_mdp.setPlaceholderText("mot de passe mémorisé" if memorise else
-                                       "mot de passe d'application (Gmail)")
-        self._maj_envoi()
-
-    def _maj_envoi(self, *_):
-        actif = self.cb_envoi.isChecked()
-        for w in self._champs_envoi:
-            w.setVisible(actif)
-        (mails_exp, tels_exp, inv_exp), (mails, tels, inv) = self._contacts()
-        for w in self._champs_mail:
-            w.setVisible(actif and bool(mails or mails_exp))
-        self.btn_creer.setText("Créer et envoyer" if actif else "Créer le paquet")
-        if not actif:
-            return
-        morceaux = []
-        if mails:
-            morceaux.append("mail à %s" % ", ".join(mails))
-        if tels:
-            morceaux.append("WhatsApp à %s" % ", ".join(E.numero_lisible(n) for n in tels))
-        texte = ("Envoi : " + " · ".join(morceaux) + ".") if morceaux else \
-            "Saisissez un ou plusieurs mails et/ou numéros WhatsApp de réception, séparés par « ; »."
-        if inv or inv_exp:
-            texte += "  Non reconnu : %s." % ", ".join(inv_exp + inv)
-        if mails and not mails_exp:
-            texte += "  Indiquez votre adresse mail dans « Mail ou numéro d'envoi » pour envoyer le mail."
-        self.lbl_envoi.setText(texte)
-
-    def _mdp_memorise(self, mail):
-        cid = QgsSettings().value(CLE + "auth/" + _cle_mail(mail), "")
-        if not cid:
-            return ""
-        try:
-            am = QgsApplication.authManager()
-            cfg = QgsAuthMethodConfig()
-            if am.isDisabled() or not _bool(am.loadAuthenticationConfig(cid, cfg, True)):
-                return ""
-            return cfg.config("password", "")
-        except Exception:
-            return ""
-
-    def _memoriser_mdp(self, mail, mdp):
-        """Mot de passe chiffré dans le gestionnaire d'authentification de QGIS."""
-        try:
-            am = QgsApplication.authManager()
-            if am.isDisabled() or not am.setMasterPassword(True):
-                return False
-            s = QgsSettings()
-            cid = s.value(CLE + "auth/" + _cle_mail(mail), "")
-            cfg = QgsAuthMethodConfig("Basic")
-            cfg.setName("QTransmit — %s" % mail)
-            cfg.setConfig("username", mail)
-            cfg.setConfig("password", mdp)
-            ok = False
-            if cid:
-                cfg.setId(cid)
-                ok = _bool(am.updateAuthenticationConfig(cfg))
-            if not ok:
-                cfg.setId("")
-                ok = _bool(am.storeAuthenticationConfig(cfg))
-            if ok and cfg.id():
-                s.setValue(CLE + "auth/" + _cle_mail(mail), cfg.id())
-                return True
-        except Exception:
-            pass
-        return False
-
-    def _refus(self, texte):
-        QMessageBox.warning(self, TITRE, texte)
-        return None
-
-    def _preparer_envoi(self):
-        """Contrôle la saisie AVANT de créer le paquet. Renvoie le plan d'envoi, ou None."""
-        (mails_exp, tels_exp, inv_exp), (mails, tels, inv) = self._contacts()
-        if inv_exp:
-            return self._refus("« Mail ou numéro d'envoi » : non reconnu : %s" % ", ".join(inv_exp))
-        if inv:
-            return self._refus("« Mail ou numéro de réception » : non reconnu : %s\n\n"
-                               "Séparez les mails et les numéros par « ; »." % ", ".join(inv))
-        if not mails and not tels:
-            return self._refus("Indiquez au moins un mail ou un numéro WhatsApp de réception.")
-        plan = {"mails": mails, "tels": tels, "exp_mail": mails_exp[0] if mails_exp else "",
-                "exp_tel": tels_exp[0] if tels_exp else "", "objet": self.ed_objet.text().strip(),
-                "note": self.ed_note.text(), "mdp": "", "mdp_saisi": False}
-        if mails:
-            if not plan["exp_mail"]:
-                return self._refus("Pour envoyer un mail, indiquez votre adresse mail dans "
-                                   "« Mail ou numéro d'envoi ».")
-            try:
-                plan["hote"], plan["port"] = E.lire_serveur(self.ed_srv.text())
-            except E.ErreurEnvoi as err:
-                return self._refus(str(err))
-            plan["mdp"] = self.ed_mdp.text()
-            plan["mdp_saisi"] = bool(plan["mdp"])
-            if not plan["mdp"]:
-                plan["mdp"] = self._mdp_memorise(plan["exp_mail"])
-            if not plan["mdp"] and plan["hote"] not in ("localhost", "127.0.0.1", "::1"):
-                return self._refus("Saisissez le mot de passe de %s dans « Mot de passe du mail »."
-                                   % plan["exp_mail"])
-        return plan
-
-    # ------------------------------------------------------------------ envoi : exécution
-    def _envoyer(self, bilan, a, plan):
-        """Envoie le paquet créé. Renvoie (lignes du bilan, alerte)."""
-        lignes, alerte = [], False
-        piece = bilan.get("zip")
-        if not piece:
-            self._rappel("Compression du paquet pour l'envoi…", None)
-            try:
-                piece = E.archive_du_dossier(bilan["dossier"])
-                lignes.append("Archive créée pour l'envoi : %s" % piece)
-            except OSError as err:
-                return ["Envoi impossible : compression du paquet échouée (%s)." % err], True
-        nom_projet = a.nom if a else ""
-        objet = plan["objet"] or E.objet_par_defaut(nom_projet)
-
-        if plan["mails"]:
-            try:
-                E.verifier_taille(piece)
-                corps = E.corps_mail(a, bilan, piece, plan["exp_mail"], plan["exp_tel"], plan["note"])
-                msg = E.composer_mail(plan["exp_mail"], plan["mails"], objet, corps, piece)
-                self._rappel("Envoi du mail à %s…" % ", ".join(plan["mails"]), None)
-                refuses = self._en_arriere_plan(E.envoyer_mail, msg, plan["hote"], plan["port"],
-                                                plan["exp_mail"], plan["mdp"])
-                ok = [m for m in plan["mails"] if m not in refuses]
-                if ok:
-                    lignes.append("Mail envoyé à %s." % ", ".join(ok))
-                if refuses:
-                    alerte = True
-                    lignes.append("Mail refusé pour : %s." % ", ".join(refuses))
-                s = QgsSettings()
-                s.setValue(CLE + "serveur/" + _cle_mail(plan["exp_mail"]), self.ed_srv.text().strip())
-                if plan["mdp_saisi"] and self.cb_memo_mdp.isChecked():
-                    if not self._memoriser_mdp(plan["exp_mail"], plan["mdp"]):
-                        lignes.append("Mot de passe non mémorisé (gestionnaire d'authentification "
-                                      "de QGIS indisponible ou mot de passe principal refusé).")
-                    self.ed_mdp.clear()
-                    self._exp_change(self.ed_exp.text())
-            except E.ErreurEnvoi as err:
-                alerte = True
-                lignes.append("Mail NON envoyé : %s" % err)
-
-        if plan["tels"]:
-            self._whatsapp(a, bilan, piece, plan, lignes)
-        return lignes, alerte
-
-    def _en_arriere_plan(self, fonction, *args):
-        """Exécute un envoi bloquant sans figer la fenêtre."""
-        res = {}
-
-        def tache():
-            try:
-                res["ok"] = fonction(*args)
-            except BaseException as err:          # transmis au fil principal
-                res["err"] = err
-
-        self.barre.setRange(0, 0)
-        self.btn_creer.setEnabled(False)
-        t = threading.Thread(target=tache, daemon=True)
-        t.start()
-        try:
-            while t.is_alive():
-                QApplication.processEvents()
-                time.sleep(0.03)
-        finally:
-            self.barre.setRange(0, 100)
-            self.btn_creer.setEnabled(True)
-        if "err" in res:
-            raise res["err"]
-        return res.get("ok")
-
-    def _whatsapp(self, a, bilan, piece, plan, lignes):
-        texte = E.texte_whatsapp(a, bilan, piece, plan["note"])
-        coller = "⌘V" if sys.platform == "darwin" else "Ctrl+V"
-        md = QMimeData()
-        md.setUrls([QUrl.fromLocalFile(piece)])
-        QApplication.clipboard().setMimeData(md)
-        ouvrir_dans_finder(piece)
-        ouverts = []
-        for i, n in enumerate(plan["tels"]):
-            if not QDesktopServices.openUrl(QUrl(E.lien_whatsapp(n, texte, application=True))):
-                QDesktopServices.openUrl(QUrl(E.lien_whatsapp(n, texte, application=False)))
-            ouverts.append(E.numero_lisible(n))
-            box = QMessageBox(QMessageBox.Icon.Information, TITRE,
-                              "WhatsApp s'ouvre sur la conversation avec %s." % E.numero_lisible(n),
-                              parent=self)
-            box.setStyleSheet(CW.feuille_boite())
-            box.setInformativeText(
-                "Le message est déjà écrit : envoyez-le.\n"
-                "Joignez ensuite l'archive : elle est copiée, collez-la avec %s dans la conversation "
-                "(ou glissez %s depuis la fenêtre du Finder qui vient de s'ouvrir), puis envoyez."
-                % (coller, os.path.basename(piece)))
-            dernier = i == len(plan["tels"]) - 1
-            b_suite = box.addButton("Terminé" if dernier else "Numéro suivant",
-                                    QMessageBox.ButtonRole.AcceptRole)
-            b_stop = None if dernier else box.addButton("Arrêter", QMessageBox.ButtonRole.RejectRole)
-            _exec(box)
-            if b_stop is not None and box.clickedButton() is b_stop:
-                break
-        if ouverts:
-            lignes.append("WhatsApp ouvert pour %s (message écrit, archive à coller)." % ", ".join(ouverts))
-        reste = [E.numero_lisible(n) for n in plan["tels"][len(ouverts):]]
-        if reste:
-            lignes.append("WhatsApp non ouvert pour %s." % ", ".join(reste))
 
     # ------------------------------------------------------------------ analyse
     def showEvent(self, ev):
@@ -596,9 +278,6 @@ class QTransmitDialog(QDialog):
             self.ed_nom.setText("%s_transmission" % a.nom)
             self.ed_nom.setProperty("auto", True)
         self.ed_sortie.setPlaceholderText(a.dossier_projet)
-        if not self.ed_objet.text().strip() or self.ed_objet.property("auto") is not False:
-            self.ed_objet.setText(E.objet_par_defaut(a.nom))
-            self.ed_objet.setProperty("auto", True)
         self._remplir()
         self.btn_creer.setEnabled(True)
         self.etat.setText("Prêt.")
@@ -755,12 +434,6 @@ class QTransmitDialog(QDialog):
         s.setValue(CLE + "memoire", self.cb_memoire.isChecked())
         s.setValue(CLE + "verifier", self.cb_verifier.isChecked())
         s.setValue(CLE + "ouvrir", self.cb_ouvrir.isChecked())
-        s.setValue(CLE + "envoi", self.cb_envoi.isChecked())
-        s.setValue(CLE + "expediteur", self.ed_exp.text().strip())
-        s.setValue(CLE + "destinataires", self.ed_dest.text().strip())
-        s.setValue(CLE + "indicatif", self.ed_ind.text().strip())
-        s.setValue(CLE + "note", self.ed_note.text())
-        s.setValue(CLE + "memoriser_mdp", self.cb_memo_mdp.isChecked())
 
     def _annuler_ou_fermer(self):
         if self._en_cours:
@@ -796,11 +469,6 @@ class QTransmitDialog(QDialog):
             QMessageBox.warning(self, TITRE, "Le dossier « %s » existe déjà dans le dossier de sortie.\n"
                                 "Choisissez un autre nom de paquet." % nom)
             return
-        plan_envoi = None
-        if self.cb_envoi.isChecked():
-            plan_envoi = self._preparer_envoi()
-            if plan_envoi is None:
-                return
         self._memoriser()
         self._en_cours = True
         self._annuler = False
@@ -836,18 +504,9 @@ class QTransmitDialog(QDialog):
                 self.analyser()
             except Exception:
                 pass
-        envoi = None
-        if plan_envoi:
-            try:
-                envoi = self._envoyer(bilan, a, plan_envoi)
-            except Exception as err:
-                import traceback
-                from qgis.core import QgsMessageLog, Qgis
-                QgsMessageLog.logMessage(traceback.format_exc(), TITRE, Qgis.Critical)
-                envoi = (["Envoi interrompu : %s" % err], True)
-        self._fin(bilan, envoi)
+        self._fin(bilan)
 
-    def _fin(self, b, envoi=None):
+    def _fin(self, b):
         cible = b.get("zip") or b["dossier"]
         v = b.get("verification") or {}
         lignes = ["Paquet : %s" % cible]
@@ -871,19 +530,13 @@ class QTransmitDialog(QDialog):
         if self.analyse and self.analyse.distants:
             lignes.append("%d couche(s) restent liées à un serveur." % len(self.analyse.distants))
         lignes.append("Détail dans rapport_transmission.txt (dans le paquet).")
-        titre = "Paquet créé."
-        if envoi:
-            lignes_envoi, alerte_envoi = envoi
-            lignes += [""] + lignes_envoi
-            alerte = alerte or alerte_envoi
-            titre = "Paquet créé et envoyé." if not alerte_envoi else "Paquet créé, envoi incomplet."
         self.etat.setText("Paquet créé : %s" % os.path.basename(cible))
         self.barre.setValue(100)
         self.iface.messageBar().pushSuccess(TITRE, "Paquet créé : %s" % cible)
         if self.cb_ouvrir.isChecked():
             ouvrir_dans_finder(cible)
         box = QMessageBox(QMessageBox.Icon.Warning if alerte else QMessageBox.Icon.Information, TITRE,
-                          titre if not alerte or envoi else "Paquet créé, avec des points à vérifier.",
+                          "Paquet créé." if not alerte else "Paquet créé, avec des points à vérifier.",
                           parent=self)
         box.setStyleSheet(CW.feuille_boite())
         box.setInformativeText("\n".join(lignes))

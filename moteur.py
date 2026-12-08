@@ -30,7 +30,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from urllib.parse import quote, unquote
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 # ------------------------------------------------------------------ catégories
 CATEGORIES = [
